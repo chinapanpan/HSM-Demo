@@ -1,0 +1,22 @@
+nginx_workers=4 port=443 conc=1 handshakes=2579 errors=0 rate=172/s p50=5.73ms p90=6.33ms p99=6.79ms max=57.39ms
+nginx_workers=4 port=443 conc=8 handshakes=7596 errors=0 rate=506/s p50=16.20ms p90=21.41ms p99=23.15ms max=30.01ms
+nginx_workers=4 port=443 conc=32 handshakes=7739 errors=0 rate=516/s p50=62.48ms p90=65.01ms p99=98.63ms max=168.36ms
+nginx_workers=4 port=443 conc=64 handshakes=7897 errors=0 rate=526/s p50=122.98ms p90=128.36ms p99=130.61ms max=133.30ms
+nginx_workers=16 port=443 conc=1 handshakes=2593 errors=0 rate=173/s p50=5.70ms p90=6.33ms p99=7.35ms max=16.89ms
+nginx_workers=16 port=443 conc=8 handshakes=9500 errors=0 rate=633/s p50=11.96ms p90=21.05ms p99=26.65ms max=91.99ms
+nginx_workers=16 port=443 conc=32 handshakes=11980 errors=0 rate=799/s p50=30.70ms p90=90.99ms p99=120.97ms max=169.26ms
+nginx_workers=16 port=443 conc=64 handshakes=11933 errors=0 rate=796/s p50=66.02ms p90=126.36ms p99=141.55ms max=173.15ms
+kong_workers=4 port=8443 conc=1 handshakes=2521 errors=0 rate=168/s p50=5.83ms p90=6.54ms p99=6.85ms max=11.48ms
+baseline_sw_key workers=16 port=9443 conc=1 handshakes=13312 errors=0 rate=887/s p50=1.13ms p90=1.17ms p99=1.23ms max=5.34ms
+kong_workers=4 port=8443 conc=8 handshakes=7685 errors=0 rate=512/s p50=14.09ms p90=25.65ms p99=34.95ms max=42.08ms
+baseline_sw_key workers=16 port=9443 conc=8 handshakes=35994 errors=0 rate=2400/s p50=3.20ms p90=4.76ms p99=6.40ms max=11.88ms
+kong_workers=4 port=8443 conc=32 handshakes=7766 errors=0 rate=518/s p50=56.22ms p90=106.76ms p99=149.60ms max=204.09ms
+baseline_sw_key workers=16 port=9443 conc=32 handshakes=35974 errors=0 rate=2398/s p50=12.77ms p90=21.48ms p99=31.88ms max=69.17ms
+kong_workers=4 port=8443 conc=64 handshakes=7812 errors=0 rate=521/s p50=113.80ms p90=207.25ms p99=306.78ms max=409.80ms
+baseline_sw_key workers=16 port=9443 conc=64 handshakes=35615 errors=0 rate=2374/s p50=23.68ms p90=43.69ms p99=106.80ms max=286.93ms
+40
+%Cpu(s):  0.0 us,  1.6 sy,  0.0 ni, 98.4 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem :   7783.2 total,   5299.4 free,    728.9 used,   1754.9 buff/cache
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   6689.8 avail Mem 
+	
+== status: Success

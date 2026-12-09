@@ -1,0 +1,15 @@
+# /etc/systemd/system/kong-hsm.service
+[Unit]
+Description=Kong OSS with CloudHSM-backed TLS key
+After=network-online.target
+[Service]
+Type=forking
+PIDFile=/usr/local/kong/pids/nginx.pid
+ExecStartPre=/usr/local/bin/hsm-demo-env.sh kong
+EnvironmentFile=-/run/hsm-demo/kong.env
+ExecStart=/usr/local/bin/kong start -c /etc/kong/kong.conf
+ExecStop=/usr/local/bin/kong stop
+ExecReload=/usr/local/bin/kong reload -c /etc/kong/kong.conf
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+_format_version: "3.0"
+services:
+  - name: hello
+    url: http://127.0.0.1:65535
+    routes:
+      - name: hello
+        paths: ["/"]
+    plugins:
+      - name: request-termination
+        config:
+          status_code: 200
+          message: "hello from Kong | key in CloudHSM"
