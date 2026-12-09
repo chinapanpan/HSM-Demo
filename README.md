@@ -65,7 +65,8 @@ scripts/99_cleanup.sh   # deletes HSM, cluster, Private CA, secrets, stack
 - **Must-have tuning:** `ip route ... quickack 1` towards the HSM ENI. Without it every handshake stalls
   ~40 ms (HSM-side Nagle × client delayed ACK): 4 workers 80/s → 520/s after fix.
 - 1 HSM, 16 nginx workers: ~800 full handshakes/s, p50 5.7 ms (software key: 1.1 ms). Each worker holds
-  **2** HSM connections — size the 900-connection limit with 2 × workers.
+  2 TCP sockets to the HSM, but the 900 "concurrent client connections per cluster" quota counts
+  SDK5 *applications* (= worker processes), so size it as gateways × workers (× 2 during reloads).
 - Kong needs `admin_gui_listen = off` / `status_listen = off` (auto self-signed cert generation breaks
   when the provider is active).
 - CloudHSM audit logs do not record individual sign operations — count/limit signatures on the gateway.

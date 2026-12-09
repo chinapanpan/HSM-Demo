@@ -733,7 +733,7 @@ quickack 之后剩下的约 5.7 ms/握手，基本就是这 6 次跨 AZ 往返�
 <div class="item"><h4><span class="pri p0">必须</span>HSM 与网关同 AZ，且 ≥ 2 台跨 AZ</h4>
 <p>单台 HSM 挂掉，所有新握手直接失败，没有降级（S7 实测）。每个网关所在 AZ 都放一台 HSM，既减少跨 AZ 往返，又避免单点。<span class="tag m">实测</span></p></div>
 <div class="item"><h4><span class="pri p0">必须</span>按 2 × worker 估算 HSM 连接</h4>
-<p>每个 worker 持有 2 条 HSM 连接（S8）。按 24 台网关 × 32 workers 算：24 × 32 × 2 ≈ 1,536 条，超过 900 条的并发客户端连接上限（上限值来自 CloudHSM 官方配额文档，每 worker 2 条为本次实测）—— 要么减少 worker 数，要么拆成多个 HSM 集群。<span class="tag m">实测</span><span class="tag d">官方文档</span></p></div>
+<p>每个 worker 进程持有 2 条到 HSM 的 TCP 连接（S8，实测）；但官方配额“每集群 900 个并发客户端连接”对 SDK 5 按<b>应用（进程）</b>计数，即按 worker 进程数计。24 台网关 × 32 workers = 768，接近上限；nginx reload 时旧 worker 若因长连接滞留，会短时翻倍到 1,536，超过 900 —— 建议每台网关 ≤16 workers，或拆分集群。<span class="tag m">实测</span><span class="tag d">官方文档</span></p></div>
 <div class="item"><h4><span class="pri p1">建议</span>开启会话复用 / session ticket</h4>
 <p>复用的会话不再做 CertificateVerify 签名，HSM 压力和握手延迟同时下降。长连接、高复用比例的业务受益最明显。</p></div>
 <div class="item"><h4><span class="pri p1">注意</span>Kong 的版本和后量子</h4>

@@ -20,7 +20,7 @@ client c6i.large AL2023. Cert: EC P-256, issued by AWS Private CA (short-lived m
 | S5 | Same PEM via CloudHSM provider | `Verified OK` |
 | S6 | CU credential | only in `/run/hsm-demo/*.env` (tmpfs, 0600), pulled from Secrets Manager at service start; not found on disk |
 | S7 | HSM unreachable (iptables REJECT 2223-2225) | new handshakes on 443/8443 time out; software-key port 9443 unaffected; recovers when HSM path restored |
-| S8 | HSM connections | 2 TCP connections per nginx/Kong **worker**; master holds none; opened lazily on first handshake |
+| S8 | HSM connections | 2 TCP sockets per nginx/Kong **worker**; master holds none; opened lazily. Quota (900/cluster) counts SDK5 applications = worker processes, not sockets |
 | S9 | nginx reload under 525 hs/s load | 0 errors; HSM connections not doubled (short connections) |
 | S10 | CloudHSM audit log (CloudWatch) | logs login / key generation / user mgmt / extract attempts; **does not log each sign** |
 
