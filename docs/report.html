@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CloudHSM + Nginx/Kong TLS 卸载 POC 报告</title>
+<style>
+:root{--bg:#f7f8fa;--card:#ffffff;--ink:#191919;--ink2:#555b66;--line:#e5e7eb;--acc:#2563eb;--acc2:#0f766e;
+--warn:#b45309;--bad:#b91c1c;--good:#15803d;--code:#f6f8fa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "PingFang SC","Noto Sans CJK SC","Microsoft YaHei",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+header.hero{background:linear-gradient(135deg,#eef4ff 0%,#f3fbf8 55%,#fff7ef 100%);border-bottom:1px solid var(--line)}
+header .wrap{padding-top:56px;padding-bottom:40px}
+.eyebrow{font-size:13px;letter-spacing:.08em;color:var(--acc2);font-weight:600}
+h1{font-size:38px;line-height:1.3;margin:10px 0 12px;letter-spacing:-.01em}
+.lede{font-size:17px;color:var(--ink2);max-width:860px;margin:0}
+.meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12.5px;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink2)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi b{display:block;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
+.kpi span{font-size:13px;color:var(--ink2)}
+nav.toc{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .wrap{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding-top:8px;padding-bottom:8px;scrollbar-width:none}
+nav.toc a{font-size:13.5px;color:var(--ink2);padding:4px 10px;border-radius:8px}
+nav.toc a:hover{background:#eef2f7;text-decoration:none}
+section{padding:44px 0 8px}
+h2{font-size:26px;margin:0 0 6px;display:flex;align-items:baseline;gap:12px}
+h2 .no{font-size:14px;color:#fff;background:var(--acc);border-radius:8px;padding:1px 9px;font-weight:600;position:relative;top:-3px}
+h3{font-size:18.5px;margin:28px 0 8px}
+p{margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:16px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2>*,.grid3>*,.charts>*,.reco>*{min-width:0}
+.tag{display:inline-block;font-size:11.5px;line-height:1.5;padding:0 7px;border-radius:6px;margin:0 2px;font-weight:600;vertical-align:1px}
+.tag.m{background:#e7f6ee;color:#166534;border:1px solid #bbe5cb}
+.tag.d{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+.tag.w{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}
+.pass{color:var(--good);font-weight:700}
+.denied{color:var(--bad);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:#fff}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+th{background:#f3f5f8;font-weight:600;font-size:13.5px;color:#374151}
+tr:last-child td{border-bottom:none}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:14px 0;-webkit-overflow-scrolling:touch}
+.tbl table{min-width:640px}
+td code,p code,li code{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:13px;background:#f1f3f6;border:1px solid #e6e9ee;border-radius:5px;padding:0 5px;word-break:break-word}
+pre.code{background:var(--code);border:1px solid #e3e7ec;border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6;margin:10px 0;-webkit-overflow-scrolling:touch}
+pre.code code{font-family:"SFMono-Regular",Menlo,Consolas,"Noto Sans Mono",monospace;white-space:pre;color:#1f2937}
+.ev{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12.5px;background:#f6f8fa;border-radius:6px;padding:2px 6px;display:inline-block;word-break:break-all}
+figure{margin:18px 0}
+.fig{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.fig svg.diagram{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:var(--ink2);margin-top:10px}
+.callout{border-left:4px solid var(--acc);background:#f2f6ff;border-radius:0 12px 12px 0;padding:14px 18px;margin:16px 0}
+.callout.warn{border-color:#f59e0b;background:#fffaf0}
+.callout.good{border-color:#22c55e;background:#f2fbf5}
+.callout.bad{border-color:#ef4444;background:#fff5f5}
+.steps{counter-reset:none;list-style:none;padding:0;margin:0}
+.step{display:grid;grid-template-columns:56px 1fr;gap:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:14px 0}
+.step .n{width:44px;height:44px;border-radius:12px;background:#eef4ff;color:var(--acc);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center}
+.step h4{margin:2px 0 4px;font-size:17px}
+.step .file{font-size:12.5px;color:var(--ink2);font-family:Menlo,Consolas,monospace}
+.step>div{min-width:0}
+.opt{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:#fff}
+.opt h4{margin:0 0 6px;font-size:16px}
+.opt.used{border-color:#93c5fd;box-shadow:0 0 0 3px #eff6ff}
+.opt .price{font-size:22px;font-weight:700;margin:4px 0}
+.opt ul{padding-left:18px;margin:6px 0;font-size:14.5px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart .mk{cursor:pointer;outline:none;transition:opacity .12s}
+svg.chart .mk:hover,svg.chart .mk:focus{opacity:.78;stroke:#191919;stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#374151;margin:4px 0 10px}
+.legend .lg{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+#tip{position:fixed;pointer-events:none;background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 6px 20px rgba(15,23,42,.12);padding:7px 10px;font-size:12.5px;display:none;z-index:20;max-width:260px}
+#tip b{display:block;font-size:15px;color:#111827}
+#tip span{color:#666}
+ul.tight li{margin:4px 0}
+.reco{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.reco .item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.reco .item h4{margin:0 0 6px;font-size:16px;display:flex;gap:8px;align-items:center}
+.reco .pri{font-size:11.5px;border-radius:6px;padding:0 7px;font-weight:700}
+.pri.p0{background:#fee2e2;color:#991b1b}.pri.p1{background:#fef3c7;color:#92400e}.pri.p2{background:#e0f2fe;color:#075985}
+.hint{display:none;font-size:12.5px;color:var(--ink2);margin-bottom:6px}
+footer{margin-top:48px;border-top:1px solid var(--line);background:#fff}
+footer .wrap{padding:22px 28px;font-size:13px;color:var(--ink2)}
+@media (max-width:900px){
+  .kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3,.charts,.reco{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}h1{font-size:27px}h2{font-size:21px}body{font-size:15.5px}
+  header .wrap{padding-top:34px}
+  .kpi b{font-size:24px}
+  .scroll .figin{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .scroll svg.diagram{min-width:760px}
+  .scroll .hint{display:block}
+  .step{grid-template-columns:1fr;gap:8px;padding:16px}
+  .card{padding:16px}
+}
+</style></head>
+<body>
+<header class="hero"><div class="wrap">
+<div class="eyebrow">POC 报告 · 方案 A · 2026-12-09</div>
+<h1>CloudHSM + Nginx/Kong TLS 卸载 POC 报告</h1>
+<p class="lede">网关自己做 TLS 终止，证书私钥在 CloudHSM 里生成、标记为不可导出，网关磁盘上只有一个“指向 HSM 密钥的引用文件”。
+这份报告记录了怎么搭、怎么验证、跑出来的性能数字，以及我们踩到的一个每次握手多等 40 ms 的坑。</p>
+<div class="meta"><span class="chip">us-east-1</span><span class="chip">CloudHSM hsm2m.medium ×1（FIPS）</span>
+<span class="chip">Client SDK 5.18.1 · OpenSSL Provider</span><span class="chip">nginx 1.30.8 / OpenSSL 3.5.8</span>
+<span class="chip">Kong OSS 3.9.5 / OpenSSL 3.2.3</span><span class="chip">EC P-256 · AWS Private CA</span></div>
+<div class="kpis">
+<div class="kpi"><b>15 / 15</b><span>功能与安全检查项通过（F1–F5、S1–S10）<span class="tag m">实测</span></span></div>
+<div class="kpi"><b>≈800 次/秒</b><span>1 台 HSM、16 个 nginx worker 的完整握手吞吐 <span class="tag m">实测</span></span></div>
+<div class="kpi"><b>5.7 ms</b><span>conc=1 握手 p50；软件私钥是 1.1 ms <span class="tag m">实测</span></span></div>
+<div class="kpi"><b>40 ms</b><span>修复前每次握手的 TCP 停顿，开 quickack 后消失 <span class="tag m">实测</span></span></div>
+</div>
+</div></header>
+
+<nav class="toc"><div class="wrap">
+<a href="#s1">1 背景与目标</a><a href="#s2">2 没有托管 CA 怎么办</a><a href="#s3">3 架构与流程</a><a href="#s4">4 配置步骤</a>
+<a href="#s5">5 验证结果</a><a href="#s6">6 性能</a><a href="#s7">7 结论与生产建议</a><a href="#s8">8 踩坑记录</a><a href="#s9">9 代码与复现</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="s1">
+<h2><span class="no">1</span>背景与目标</h2>
+<p>客户在评估方案 A：前端负载均衡只做 L4 透传，不在 LB 上解密；TLS 由自建网关（Nginx 或 Kong）终止，而证书私钥交给 CloudHSM 保管。
+这样网关机器被拿下，攻击者也拿不到私钥本身。这次 POC 要回答的就是“这条路能不能走通、代价多大”。</p>
+<div class="grid2">
+<div class="card"><h3 style="margin-top:0">要验证的事</h3>
+<ul class="tight">
+<li>nginx 和 Kong 都能用 HSM 里的私钥完成 TLS 1.2 / 1.3 握手</li>
+<li>私钥在 HSM 内生成，属性为不可导出，导出操作会被 HSM 拒绝</li>
+<li>网关磁盘上没有私钥，也没有 HSM 登录凭据</li>
+<li>没有托管 CA 的情况下，证书从哪里来</li>
+<li>单台 HSM 的握手吞吐、延迟，以及瓶颈在哪</li>
+</ul></div>
+<div class="card"><h3 style="margin-top:0">测试环境 <span class="tag m">实测</span></h3>
+<div class="tbl" style="margin:0;border:none"><table style="min-width:0">
+<tr><th>组件</th><th>规格</th></tr>
+<tr><td>CloudHSM</td><td>hsm2m.medium × 1，FIPS 模式，us-east-1b</td></tr>
+<tr><td>网关</td><td>c6i.xlarge，AL2023，us-east-1a</td></tr>
+<tr><td>客户端</td><td>c6i.large，AL2023，Python 压测脚本</td></tr>
+<tr><td>证书</td><td>EC P-256，AWS Private CA 短期证书模式签发，7 天</td></tr>
+</table></div></div>
+</div>
+</section>
+
+<section id="s2">
+<h2><span class="no">2</span>核心问答：没有托管 CA 怎么办？</h2>
+<div class="callout good"><b>可以，而且跟用不用 HSM 没有冲突。</b>
+密钥对在 HSM 里生成，能离开 HSM 的只有公钥；CSR 由 OpenSSL 通过 CloudHSM Provider 调用 HSM 私钥签名生成；
+拿着这个 CSR，任何一家 CA 都能签发证书。CA 只需要看到 CSR，永远不需要碰私钥。<span class="tag m">实测</span></div>
+<p>所以“没有托管 CA”只决定<b>谁来签 CSR</b>，不影响私钥放在 HSM 里这件事。POC 用的是 AWS Private CA，下面三种都可行：</p>
+<div class="grid3">
+<div class="opt used"><h4>AWS Private CA <span class="tag m">POC 采用</span></h4>
+<div class="price">$50 <small style="font-size:13px;font-weight:400;color:#555">/ CA·月（短期证书模式）</small></div>
+<ul><li>按实际存在时长折算 <span class="tag d">官方文档</span></li><li>叶子证书最长 7 天，每张 $0.05 <span class="tag d">官方文档</span></li>
+<li>通用模式 $400 / CA·月，每账号每 Region 首个 CA 有 30 天试用 <span class="tag d">官方文档</span></li>
+<li>适合内部服务、客户端可控的场景</li></ul></div>
+<div class="opt"><h4>自建 OpenSSL 根 CA</h4>
+<div class="price">$0</div>
+<ul><li>一条 <code>openssl x509 -req</code> 就能签</li><li>客户端要预置并信任这张根证书</li>
+<li>根 CA 私钥的保管、吊销、轮换都得自己管</li><li>适合测试或封闭环境</li></ul></div>
+<div class="opt"><h4>公有 CA / ACME</h4>
+<div class="price">按 CA 定价</div>
+<ul><li>例如 Let’s Encrypt：<code>certbot certonly --csr server.csr</code> + DNS-01 验证</li>
+<li>同一份 HSM 签名的 CSR 直接提交，私钥照样不离开 HSM</li><li>面向公网客户端的生产环境用这条</li></ul></div>
+</div>
+<div class="callout warn"><b>别把两张证书搞混。</b> CloudHSM 初始化时还要签一张<b>集群证书</b>，它是客户端（网关）和 HSM 之间 TLS 的信任锚，
+跟对外的 TLS 服务器证书是两回事。POC 里这张集群证书由一个本地临时 OpenSSL 根签发（<code>03_init_cluster.sh</code>），官方文档也是这个做法。<span class="tag d">官方文档</span></div>
+</section>
+
+<section id="s3">
+<h2><span class="no">3</span>架构、证书签发流程与握手时序</h2>
+<h3>3.1 架构</h3>
+<figure class="fig scroll"><div class="figin"><div class="hint">图较宽，可左右滑动查看 →</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 660" role="img" aria-label="架构图：客户端经 L4 透传到网关，网关通过 CloudHSM OpenSSL Provider 用 HSM 内私钥完成 TLS 终止" class="diagram">
+<title>架构图：客户端经 L4 透传到网关，网关通过 CloudHSM OpenSSL Provider 用 HSM 内私钥完成 TLS 终止</title>
+<style>.da text{font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;fill:#111827} .da .sub{fill:#6b7280;font-size:12px} .da .mono{font-family:'SFMono-Regular',Menlo,Consolas,'Noto Sans Mono',monospace;font-size:11.5px;fill:#374151} .da .t{font-size:14px;font-weight:600} .da .cap{font-size:13px;font-weight:600;fill:#374151}</style>
+<defs>
+<marker id="da-b" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/></marker>
+<marker id="da-r" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#dc2626"/></marker>
+<marker id="da-g" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/></marker>
+<marker id="da-p" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#9333ea"/></marker>
+<marker id="da-k" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/></marker>
+<marker id="da-o" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/></marker>
+<filter id="da-sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/></filter>
+</defs>
+<g class="da"><rect width="1120" height="660" fill="#ffffff"/>
+<rect x="392" y="70" width="400" height="430" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="408" y="94" class="cap">网关 EC2 · c6i.xlarge · AL2023 · us-east-1a</text>
+<rect x="842" y="150" width="250" height="250" rx="12" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="858" y="174" class="cap">CloudHSM 集群 · us-east-1b</text>
+<path d="M182,285 L222,285" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#da-b)"/>
+<path d="M362,285 L378,285 L378,160 L412,160" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#da-b)"/>
+<text x="300" y="232" text-anchor="middle" style="font-size:12px;font-weight:600;fill:#2563eb">TLS :443 / :8443</text>
+<text x="300" y="250" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#6b7280">不解密，原样转发</text>
+<path d="M502,196 L502,236" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#da-b)"/>
+<path d="M688,196 L688,236" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#da-b)"/>
+<path d="M772,270 L878,270" fill="none" stroke="#dc2626" stroke-width="2.4" marker-end="url(#da-r)"/>
+<text x="806" y="258" text-anchor="middle" style="font-size:12px;font-weight:600;fill:#dc2626">TCP 2223</text>
+<text x="806" y="292" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#dc2626">签名请求</text>
+<path d="M502,336 L502,308" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#da-k)"/>
+<path d="M688,336 L688,308" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#da-k)"/>
+<path d="M688,572 L688,404" fill="none" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#da-k)"/>
+<text x="698" y="535" text-anchor="start" style="font-size:12px;font-weight:400;fill:#6b7280">服务启动时拉取 CU 密码</text>
+<path d="M412,440 L300,440 L300,560" fill="none" stroke="#9333ea" stroke-width="1.8" stroke-dasharray="6,3" marker-end="url(#da-p)"/>
+<path d="M250,560 L250,470 L412,470" fill="none" stroke="#9333ea" stroke-width="1.8" stroke-dasharray="6,3" marker-end="url(#da-p)"/>
+<text x="306" y="520" text-anchor="start" style="font-size:12px;font-weight:400;fill:#9333ea">CSR（HSM 私钥签名）</text>
+<text x="244" y="520" text-anchor="end" style="font-size:12px;font-weight:400;fill:#9333ea">证书</text>
+<rect x="32" y="240" width="150" height="90" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="107.0" y="273.0" text-anchor="middle" class="t" style="font-size:14px">客户端</text>
+<text x="107.0" y="290.0" text-anchor="middle" class="sub">c6i.large</text>
+<text x="107.0" y="307.0" text-anchor="middle" class="sub">s_client / Python 压测</text>
+<rect x="222" y="255" width="140" height="60" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5" stroke-dasharray="5,3"/>
+<text x="292.0" y="281.5" text-anchor="middle" class="t" style="font-size:14px">L4 透传</text>
+<text x="292.0" y="298.5" text-anchor="middle" class="sub">TCP 直通</text>
+<rect x="412" y="124" width="180" height="72" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="502.0" y="148.0" text-anchor="middle" class="t" style="font-size:14px">nginx 1.30.8</text>
+<text x="502.0" y="165.0" text-anchor="middle" class="sub">OpenSSL 3.5.8 · :443</text>
+<text x="502.0" y="182.0" text-anchor="middle" class="sub">含 X25519MLKEM768</text>
+<rect x="604" y="124" width="168" height="72" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="688.0" y="148.0" text-anchor="middle" class="t" style="font-size:14px">Kong OSS 3.9.5</text>
+<text x="688.0" y="165.0" text-anchor="middle" class="sub">自带 OpenSSL 3.2.3</text>
+<text x="688.0" y="182.0" text-anchor="middle" class="sub">:8443</text>
+<rect x="412" y="236" width="360" height="72" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="592.0" y="268.5" text-anchor="middle" class="t" style="font-size:14px">CloudHSM OpenSSL Provider 5.18.1</text>
+<text x="592.0" y="285.5" text-anchor="middle" class="sub">密钥交换在本地做，只有 CertificateVerify 签名走 HSM</text>
+<rect x="412" y="336" width="180" height="68" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="502.0" y="358.0" text-anchor="middle" class="t" style="font-size:14px">server.key</text>
+<text x="502.0" y="375.0" text-anchor="middle" class="sub">引用 PEM：公钥 + key handle</text>
+<text x="502.0" y="392.0" text-anchor="middle" class="sub">不含私钥</text>
+<rect x="604" y="336" width="168" height="68" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="688.0" y="358.0" text-anchor="middle" class="t" style="font-size:14px">/run/hsm-demo/*.env</text>
+<text x="688.0" y="375.0" text-anchor="middle" class="sub">tmpfs · 0600</text>
+<text x="688.0" y="392.0" text-anchor="middle" class="sub">CLOUDHSM_PIN</text>
+<rect x="412" y="420" width="180" height="64" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="502.0" y="440.0" text-anchor="middle" class="t" style="font-size:14px">server-chain.crt</text>
+<text x="502.0" y="457.0" text-anchor="middle" class="sub">公开信息</text>
+<text x="502.0" y="474.0" text-anchor="middle" class="sub">Private CA 签发</text>
+<rect x="870" y="210" width="194" height="76" rx="8" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="967.0" y="236.0" text-anchor="middle" class="t" style="font-size:14px">hsm2m.medium</text>
+<text x="967.0" y="253.0" text-anchor="middle" class="sub">FIPS 模式 · 单台（POC）</text>
+<text x="967.0" y="270.0" text-anchor="middle" class="sub">Client SDK 5.18.1</text>
+<rect x="870" y="304" width="194" height="76" rx="8" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="967.0" y="330.0" text-anchor="middle" class="t" style="font-size:14px">EC P-256 私钥</text>
+<text x="967.0" y="347.0" text-anchor="middle" class="sub">extractable=false</text>
+<text x="967.0" y="364.0" text-anchor="middle" class="sub">never-extractable=true</text>
+<rect x="150" y="560" width="200" height="66" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="250.0" y="581.0" text-anchor="middle" class="t" style="font-size:14px">AWS Private CA</text>
+<text x="250.0" y="598.0" text-anchor="middle" class="sub">短期证书模式</text>
+<text x="250.0" y="615.0" text-anchor="middle" class="sub">叶子证书 ≤ 7 天</text>
+<rect x="604" y="572" width="168" height="56" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5" filter="url(#da-sh)"/>
+<text x="688.0" y="596.5" text-anchor="middle" class="t" style="font-size:14px">Secrets Manager</text>
+<text x="688.0" y="613.5" text-anchor="middle" class="sub">hsm-demo/cu</text>
+<line x1="860" y1="520" x2="892" y2="520" stroke="#2563eb" stroke-width="2" marker-end="url(#da-b)"/>
+<text x="902" y="524" class="sub">TLS 业务流量</text>
+<line x1="860" y1="540" x2="892" y2="540" stroke="#dc2626" stroke-width="2" marker-end="url(#da-r)"/>
+<text x="902" y="544" class="sub">HSM 签名（TCP 2223）</text>
+<line x1="860" y1="560" x2="892" y2="560" stroke="#9333ea" stroke-width="2" stroke-dasharray="6,3" marker-end="url(#da-p)"/>
+<text x="902" y="564" class="sub">证书签发（一次性 / 轮换）</text>
+<line x1="860" y1="580" x2="892" y2="580" stroke="#6b7280" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#da-k)"/>
+<text x="902" y="584" class="sub">配置与凭据读取</text>
+</g></svg></div><figcaption>图 1　客户端 → L4 透传 → 网关 EC2（nginx :443 / Kong :8443，CloudHSM OpenSSL Provider）→ TCP 2223 → CloudHSM。网关上只有引用 PEM 和公开证书；CU 密码在服务启动时从 Secrets Manager 拉到 tmpfs。</figcaption></figure>
+<p>两个网关进程共用同一把 HSM 私钥、同一份引用 PEM。nginx 用的是 AL2023 自带的 OpenSSL 3.5.8，Kong 用它自己打包的 OpenSSL 3.2.3，
+两者都通过 <code>OPENSSL_CONF</code> 加载同一个 CloudHSM Provider 配置文件（module 用绝对路径，Kong 的 MODULESDIR 和系统的不一样）。</p>
+<h3>3.2 证书签发流程</h3>
+<figure class="fig scroll"><div class="figin"><div class="hint">图较宽，可左右滑动查看 →</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 360" role="img" aria-label="证书签发流程：HSM 内生成密钥，导出引用 PEM，用 HSM 私钥签 CSR，Private CA 签发，网关安装" class="diagram">
+<title>证书签发流程：HSM 内生成密钥，导出引用 PEM，用 HSM 私钥签 CSR，Private CA 签发，网关安装</title>
+<style>.dc text{font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;fill:#111827} .dc .sub{fill:#6b7280;font-size:12px} .dc .mono{font-family:'SFMono-Regular',Menlo,Consolas,'Noto Sans Mono',monospace;font-size:11.5px;fill:#374151} .dc .t{font-size:14px;font-weight:600} .dc .cap{font-size:13px;font-weight:600;fill:#374151}</style>
+<defs>
+<marker id="dc-b" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/></marker>
+<marker id="dc-r" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#dc2626"/></marker>
+<marker id="dc-g" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/></marker>
+<marker id="dc-p" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#9333ea"/></marker>
+<marker id="dc-k" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/></marker>
+<marker id="dc-o" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/></marker>
+<filter id="dc-sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/></filter>
+</defs>
+<g class="dc"><rect width="1120" height="360" fill="#ffffff"/>
+<rect x="20" y="40" width="652" height="200" rx="12" fill="#fef2f2" stroke="#fca5a5" stroke-dasharray="6,4"/>
+<text x="36" y="62" class="cap" style="fill:#b91c1c">私钥始终在 HSM 里，这三步都不产生私钥副本</text>
+<path d="M220,150 L248,150" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#dc-b)"/>
+<path d="M436,150 L464,150" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#dc-b)"/>
+<path d="M652,150 L680,150" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#dc-b)"/>
+<path d="M868,150 L896,150" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#dc-b)"/>
+<rect x="36" y="100" width="184" height="100" rx="8" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" filter="url(#dc-sh)"/>
+<text x="128.0" y="138.0" text-anchor="middle" class="t" style="font-size:14px">① HSM 内生成密钥对</text>
+<text x="128.0" y="155.0" text-anchor="middle" class="mono">generate-asymmetric-pair</text>
+<text x="128.0" y="172.0" text-anchor="middle" class="mono">ec · extractable=false</text>
+<rect x="252" y="100" width="184" height="100" rx="8" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" filter="url(#dc-sh)"/>
+<text x="344.0" y="138.0" text-anchor="middle" class="t" style="font-size:14px">② 导出引用 PEM</text>
+<text x="344.0" y="155.0" text-anchor="middle" class="mono">key generate-file</text>
+<text x="344.0" y="172.0" text-anchor="middle" class="mono">--encoding reference-pem</text>
+<rect x="468" y="100" width="184" height="100" rx="8" fill="#ffffff" stroke="#fca5a5" stroke-width="1.5" filter="url(#dc-sh)"/>
+<text x="560.0" y="138.0" text-anchor="middle" class="t" style="font-size:14px">③ 生成 CSR</text>
+<text x="560.0" y="155.0" text-anchor="middle" class="mono">OPENSSL_CONF=provider.cnf</text>
+<text x="560.0" y="172.0" text-anchor="middle" class="mono">openssl req（HSM 签名）</text>
+<rect x="684" y="100" width="184" height="100" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5" filter="url(#dc-sh)"/>
+<text x="776.0" y="138.0" text-anchor="middle" class="t" style="font-size:14px">④ CA 签发</text>
+<text x="776.0" y="155.0" text-anchor="middle" class="mono">acm-pca issue-certificate</text>
+<text x="776.0" y="172.0" text-anchor="middle" class="mono">EndEntityServerAuth · 7 天</text>
+<rect x="900" y="100" width="184" height="100" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#dc-sh)"/>
+<text x="992.0" y="138.0" text-anchor="middle" class="t" style="font-size:14px">⑤ 网关安装</text>
+<text x="992.0" y="155.0" text-anchor="middle" class="mono">server-chain.crt</text>
+<text x="992.0" y="172.0" text-anchor="middle" class="mono">+ 引用 PEM server.key</text>
+<text x="128" y="226" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#b91c1c">只有公钥能离开 HSM</text>
+<text x="344" y="226" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#b91c1c">文件里是 key handle，不是私钥</text>
+<text x="560" y="226" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#b91c1c">CSR 的签名证明持有私钥</text>
+<rect x="684" y="256" width="400" height="44" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-dasharray="4,3"/>
+<text x="884" y="283" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#374151">④ 可替换为任意 CA：自建 OpenSSL 根 / 公有 CA（ACME）</text>
+<path d="M776,252 L776,204" fill="none" stroke="#6b7280" stroke-width="1.4" stroke-dasharray="4,3" marker-end="url(#dc-k)"/>
+<rect x="36" y="300" width="620" height="40" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="346" y="325" text-anchor="middle" style="font-size:12px;font-weight:400;fill:#6b7280">另一件事：CloudHSM 集群信任锚证书 — 由本地 OpenSSL 根签发集群 CSR（03 脚本），与 TLS 证书无关</text>
+</g></svg></div><figcaption>图 2　前三步发生在 HSM 和网关上，都不会产生私钥副本；第 ④ 步的 CA 可以换成任何一家。最下方的集群信任锚证书是另一条独立的线。</figcaption></figure>
+<h3>3.3 一次 TLS 1.3 握手里，HSM 做了什么</h3>
+<figure class="fig scroll"><div class="figin"><div class="hint">图较宽，可左右滑动查看 →</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" role="img" aria-label="TLS 1.3 握手时序：只有 CertificateVerify 签名走 HSM，约 5-6 次往返，Nagle 与延迟 ACK 叠加造成 40ms 停顿" class="diagram">
+<title>TLS 1.3 握手时序：只有 CertificateVerify 签名走 HSM，约 5-6 次往返，Nagle 与延迟 ACK 叠加造成 40ms 停顿</title>
+<style>.ds text{font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei','Helvetica Neue',Helvetica,Arial,sans-serif;fill:#111827} .ds .sub{fill:#6b7280;font-size:12px} .ds .mono{font-family:'SFMono-Regular',Menlo,Consolas,'Noto Sans Mono',monospace;font-size:11.5px;fill:#374151} .ds .t{font-size:14px;font-weight:600} .ds .cap{font-size:13px;font-weight:600;fill:#374151}</style>
+<defs>
+<marker id="ds-b" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/></marker>
+<marker id="ds-r" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#dc2626"/></marker>
+<marker id="ds-g" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/></marker>
+<marker id="ds-p" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#9333ea"/></marker>
+<marker id="ds-k" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/></marker>
+<marker id="ds-o" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/></marker>
+<filter id="ds-sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08"/></filter>
+</defs>
+<g class="ds"><rect width="1120" height="760" fill="#ffffff"/>
+<rect x="560" y="262" width="490" height="300" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.3"/>
+<rect x="561" y="263" width="470" height="22" rx="4" fill="#fde68a"/>
+<text x="570" y="278" style="font-size:12px;font-weight:600;fill:#92400e">loop ×5–6：3× DigestSignInit + 1× ctx dup，流式 digest-sign</text>
+<line x1="110" y1="100" x2="110" y2="700" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5,4"/>
+<line x1="400" y1="100" x2="400" y2="700" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5,4"/>
+<line x1="650" y1="100" x2="650" y2="700" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5,4"/>
+<line x1="960" y1="100" x2="960" y2="700" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="5,4"/>
+<rect x="15" y="36" width="190" height="60" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#ds-sh)"/>
+<text x="110.0" y="62.5" text-anchor="middle" class="t" style="font-size:14px">客户端</text>
+<text x="110.0" y="79.5" text-anchor="middle" class="sub">TLS 1.3</text>
+<rect x="305" y="36" width="190" height="60" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#ds-sh)"/>
+<text x="400.0" y="62.5" text-anchor="middle" class="t" style="font-size:14px">网关 nginx / Kong</text>
+<text x="400.0" y="79.5" text-anchor="middle" class="sub">OpenSSL libssl</text>
+<rect x="555" y="36" width="190" height="60" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5" filter="url(#ds-sh)"/>
+<text x="650.0" y="62.5" text-anchor="middle" class="t" style="font-size:14px">CloudHSM Provider</text>
+<text x="650.0" y="79.5" text-anchor="middle" class="sub">网关进程内 + 内核 TCP</text>
+<rect x="865" y="36" width="190" height="60" rx="8" fill="#fee2e2" stroke="#fca5a5" stroke-width="1.5" filter="url(#ds-sh)"/>
+<text x="960.0" y="62.5" text-anchor="middle" class="t" style="font-size:14px">CloudHSM</text>
+<text x="960.0" y="79.5" text-anchor="middle" class="sub">hsm2m.medium</text>
+<rect x="394" y="240" width="12" height="350" rx="3" fill="#bfdbfe" stroke="#93c5fd"/>
+<path d="M117,130 L392,130" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#ds-b)"/>
+<text x="255.0" y="122" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">ClientHello</text>
+<text x="255.0" y="148" text-anchor="middle" style="font-size:11.5px;font-weight:400;fill:#6b7280">key_share: X25519MLKEM768</text>
+<rect x="420" y="146" width="210" height="34" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+<text x="525" y="168" text-anchor="middle" style="font-size:12px;font-weight:600;fill:#15803d">ML-KEM + X25519 本地计算</text>
+<path d="M393,205 L118,205" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#ds-b)"/>
+<text x="255.0" y="197" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">ServerHello · EncryptedExtensions · Certificate</text>
+<path d="M407,245 L642,245" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#ds-o)"/>
+<text x="525.0" y="237" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">签 CertificateVerify</text>
+<path d="M657,312 L952,312" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#ds-r)"/>
+<text x="805.0" y="304" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">请求（init / update / final）</text>
+<path d="M953,352 L658,352" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#ds-r)"/>
+<text x="805.0" y="344" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">响应第 1 段</text>
+<rect x="900" y="368" width="140" height="50" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+<text x="970" y="388" text-anchor="middle" style="font-size:11.5px;font-weight:600;fill:#92400e">HSM 侧 Nagle：</text>
+<text x="970" y="406" text-anchor="middle" style="font-size:11.5px;font-weight:400;fill:#92400e">第 2 段等 ACK</text>
+<rect x="576" y="370" width="160" height="72" rx="6" fill="#ffffff" stroke="#f59e0b"/>
+<text x="656" y="390" text-anchor="middle" style="font-size:11.5px;font-weight:600;fill:#92400e">网关 delayed ACK</text>
+<text x="656" y="408" text-anchor="middle" style="font-size:11.5px;font-weight:400;fill:#92400e">ato 40 ms</text>
+<text x="656" y="428" text-anchor="middle" style="font-size:11.5px;font-weight:400;fill:#92400e">什么都不发</text>
+<path d="M657,470 L952,470" fill="none" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#ds-k)"/>
+<text x="805.0" y="462" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">纯 ACK（+43–45 ms 才发出）</text>
+<path d="M953,520 L658,520" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#ds-r)"/>
+<text x="805.0" y="512" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">响应第 2 段（239 字节）</text>
+<text x="805" y="548" text-anchor="middle" style="font-size:11.5px;font-weight:400;fill:#6b7280">tcpdump 实测；quickack 后此停顿消失</text>
+<path d="M643,600 L408,600" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#ds-o)"/>
+<text x="525.0" y="592" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">ECDSA 签名</text>
+<path d="M393,640 L118,640" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#ds-b)"/>
+<text x="255.0" y="632" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">CertificateVerify · Finished</text>
+<path d="M117,680 L392,680" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#ds-b)"/>
+<text x="255.0" y="672" text-anchor="middle" style="font-size:12.5px;font-weight:600;fill:#111827">Finished</text>
+<rect x="60" y="300" width="300" height="180" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+<text x="76" y="326" text-anchor="start" style="font-size:13px;font-weight:700;fill:#15803d">修复：对 HSM 路由关闭延迟 ACK</text>
+<text x="76" y="352" class="mono">ip route replace &lt;HSM_IP&gt;/32 \</text>
+<text x="92" y="370" class="mono">via &lt;gw&gt; dev ens5 quickack 1</text>
+<text x="76" y="400" text-anchor="start" style="font-size:12px;font-weight:400;fill:#111827">conc=1 p99：63 ms → 6.7 ms（实测）</text>
+<text x="76" y="422" text-anchor="start" style="font-size:12px;font-weight:400;fill:#111827">单 worker：23/s → 181/s（实测）</text>
+<text x="76" y="444" text-anchor="start" style="font-size:12px;font-weight:400;fill:#111827">剩余 ≈5.7 ms ≈ 6 次跨 AZ RTT</text>
+<text x="76" y="464" text-anchor="start" style="font-size:12px;font-weight:400;fill:#6b7280">（minrtt 0.39 ms）+ HSM 处理</text>
+<line x1="60" y1="730" x2="92" y2="730" stroke="#2563eb" stroke-width="2" marker-end="url(#ds-b)"/>
+<text x="100" y="734" class="sub">TLS 记录</text>
+<line x1="190" y1="730" x2="222" y2="730" stroke="#ea580c" stroke-width="2" marker-end="url(#ds-o)"/>
+<text x="230" y="734" class="sub">进程内调用</text>
+<line x1="330" y1="730" x2="362" y2="730" stroke="#dc2626" stroke-width="2" marker-end="url(#ds-r)"/>
+<text x="370" y="734" class="sub">HSM 网络往返（TCP 2223）</text>
+<line x1="540" y1="730" x2="572" y2="730" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#ds-k)"/>
+<text x="580" y="734" class="sub">TCP 纯 ACK</text>
+</g></svg></div><figcaption>图 3　密钥交换（含 X25519MLKEM768 混合后量子）在网关本地完成，只有 CertificateVerify 的签名送 HSM。这一次签名在网络上要 5–6 次往返；修复前，其中一次往返会被 Nagle × 延迟 ACK 卡住 40 ms 左右。</figcaption></figure>
+</section>
+
+<section id="s4">
+<h2><span class="no">4</span>配置步骤</h2>
+<p>每一步都对应仓库里的一个脚本，脚本通过 SSM 在网关/客户端上执行。下面只摘关键命令，完整内容见 <a href="https://github.com/chinapanpan/HSM-Demo">代码仓库</a>。</p>
+
+<div class="step"><div class="n">0</div><div><h4>CDK 基础设施 + 网关软件</h4><div class="file">cdk/ · scripts/remote/gw_install.sh</div>
+<p>VPC 两个 AZ：公有子网放 EC2（只出不进，经 SSM 管理），隔离子网放 HSM ENI；安全组只放行 客户端 SG → 网关 SG，没有任何 0.0.0.0/0 入站。
+网关装 cloudhsm-cli、cloudhsm-openssl-provider、cloudhsm-dyn（Engine 备用）和 Kong 3.9.5 rpm。</p>
+<pre class="code"><code>cd cdk &amp;&amp; python3.12 -m venv .venv &amp;&amp; . .venv/bin/activate &amp;&amp; pip install -r requirements.txt
+npx aws-cdk@latest deploy --outputs-file ../outputs.json</code></pre></div></div>
+
+<div class="step"><div class="n">1</div><div><h4>创建 CloudHSM 集群和 HSM</h4><div class="file">scripts/01_create_cluster.sh</div>
+<pre class="code"><code>aws cloudhsmv2 create-cluster --hsm-type hsm2m.medium --mode FIPS --subnet-ids $SUBNETS
+# 某些 AZ 可能没容量：逐个子网的 AZ 重试
+aws cloudhsmv2 create-hsm --cluster-id $CID --availability-zone $AZ
+# 集群 SG 只放行网关 SG，端口 2223-2225
+aws ec2 authorize-security-group-ingress --group-id $CSG --protocol tcp --port 2223-2225 --source-group $GW_SG</code></pre></div></div>
+
+<div class="step"><div class="n">2</div><div><h4>AWS Private CA（短期证书模式）</h4><div class="file">scripts/02_create_private_ca.sh</div>
+<pre class="code"><code>aws acm-pca create-certificate-authority --certificate-authority-type ROOT \
+  --usage-mode SHORT_LIVED_CERTIFICATE --certificate-authority-configuration file://ca_config.json
+# ca_config.json: KeyAlgorithm=EC_prime256v1, SigningAlgorithm=SHA256WITHECDSA
+# 之后：取 CA 的 CSR → 用 RootCACertificate/V1 模板自签 → import-certificate-authority-certificate</code></pre></div></div>
+
+<div class="step"><div class="n">3</div><div><h4>初始化并激活集群，创建 crypto-user</h4><div class="file">scripts/03_init_cluster.sh</div>
+<p>集群 CSR 由本地 OpenSSL 根签发（这就是第 2 节说的集群信任锚）；admin 和 CU 密码随机生成后只存 Secrets Manager，不落 git、不落盘。</p>
+<pre class="code"><code>openssl x509 -req -days 3652 -in cluster.csr -CA customerCA.crt -CAkey customerCA.key -out cluster_signed.crt
+aws cloudhsmv2 initialize-cluster --cluster-id $CID --signed-cert file://cluster_signed.crt --trust-anchor file://customerCA.crt
+# 网关上
+/opt/cloudhsm/bin/configure-openssl-provider -a $HSM_IP
+cloudhsm-cli cluster activate --password &quot;$ADMIN&quot;
+cloudhsm-cli user create --username tlscu --role crypto-user --password &quot;$CU&quot;</code></pre></div></div>
+
+<div class="step"><div class="n">4</div><div><h4>HSM 内生成密钥 → 引用 PEM → CSR → 证书</h4><div class="file">scripts/04_key_csr_cert.sh</div>
+<pre class="code"><code>export CLOUDHSM_ROLE=crypto-user CLOUDHSM_PIN=&quot;tlscu:$CU&quot;
+cloudhsm-cli key generate-asymmetric-pair ec --curve prime256v1 \
+   --public-label tls_ec_public --private-label tls_ec_private \
+   --private-attributes sign=true extractable=false
+cloudhsm-cli key generate-file --encoding reference-pem --path server.key --filter attr.label=tls_ec_private
+
+# provider 配置：default + cloudhsm 两个 provider 都激活
+#   [cloudhsm_sect]  module = /opt/cloudhsm/lib/libcloudhsm_openssl_provider.so   activate = 1
+OPENSSL_CONF=/etc/pki/hsm-demo/cloudhsm-openssl.cnf openssl req -new -sha256 -key server.key -out server.csr \
+   -subj &quot;/O=HSM-Demo/CN=gw.hsm-demo.internal&quot; -addext &quot;subjectAltName=DNS:gw.hsm-demo.internal&quot; \
+   -addext &quot;keyUsage=critical,digitalSignature&quot; -addext &quot;extendedKeyUsage=serverAuth&quot;
+
+aws acm-pca issue-certificate --certificate-authority-arn &quot;$CA_ARN&quot; --csr fileb://server.csr \
+   --signing-algorithm SHA256WITHECDSA --template-arn &quot;$EE_TEMPLATE&quot; \
+   --validity Value=7,Type=DAYS        # EE_TEMPLATE = EndEntityServerAuthCertificate/V1 模板</code></pre>
+<p>脚本最后会比对证书公钥和 CSR 公钥（输出 <code>MATCH</code>），并用 CA 证书 <code>openssl verify</code>。</p></div></div>
+
+<div class="step"><div class="n">5</div><div><h4>nginx（:443）</h4><div class="file">scripts/05_nginx.sh · config/nginx/hsm-demo.conf · config/systemd/nginx-hsm.conf</div>
+<pre class="code"><code># nginx.conf 主上下文：把环境变量传给 worker
+env CLOUDHSM_PIN;
+env OPENSSL_CONF;
+
+server {
+    listen 443 ssl;
+    ssl_certificate     /etc/pki/hsm-demo/server-chain.crt;   # Private CA 签发
+    ssl_certificate_key /etc/pki/hsm-demo/server.key;         # 引用 PEM，不是私钥
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;          # 混合后量子密钥交换，本地完成
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384;
+}</code></pre>
+<pre class="code"><code># /etc/systemd/system/nginx.service.d/hsm.conf
+[Service]
+ExecStartPre=/usr/local/bin/hsm-demo-env.sh nginx      # 从 Secrets Manager 取 CU 密码，写到 tmpfs
+EnvironmentFile=-/run/hsm-demo/nginx.env               # /run 是 tmpfs，文件权限 0600</code></pre>
+<p>同一个 nginx 还开了 :9443，用本地软件私钥，仅用作性能对照。</p></div></div>
+
+<div class="step"><div class="n">6</div><div><h4>Kong OSS 3.9.5（:8443）</h4><div class="file">scripts/06_kong.sh · config/kong/kong.conf · config/systemd/kong-hsm.service</div>
+<pre class="code"><code>proxy_listen = 0.0.0.0:8443 ssl http2
+ssl_cert     = /etc/pki/hsm-demo/server-chain.crt
+ssl_cert_key = /etc/pki/hsm-demo/server.key        # 同一份引用 PEM
+ssl_protocols = TLSv1.2 TLSv1.3
+nginx_main_worker_processes = 4
+nginx_main_env = CLOUDHSM_PIN; env OPENSSL_CONF    # 渲染成两行 env 指令
+admin_gui_listen = off      # 否则 Kong 会给这些 SSL 监听自动生成自签证书，
+status_listen = off         # provider 激活时 keygen 失败，Kong 起不来</code></pre>
+<p>启动前先用 Kong 自带的 resty 跑一次签名自检：通过引用 PEM 签名，再用证书公钥验签为 true，才启动服务。</p></div></div>
+
+<div class="step"><div class="n">7</div><div><h4>网关侧安全验证 + 必加的 quickack 路由</h4><div class="file">scripts/07_verify_gateway.sh · config/systemd/hsm-demo-env.sh</div>
+<p>验证内容见第 5 节 S1–S8。quickack 写在每次服务启动都会执行的 <code>hsm-demo-env.sh</code> 里，对 provider 配置中的每个 HSM IP 加一条路由：</p>
+<pre class="code"><code>for HIP in $(jq -r &#x27;.clusters[].cluster.servers[].hostname&#x27; /opt/cloudhsm/etc/cloudhsm-openssl-provider.cfg); do
+  ip route replace &quot;$HIP/32&quot; via &lt;默认网关&gt; dev ens5 quickack 1
+done</code></pre></div></div>
+
+<div class="step"><div class="n">8</div><div><h4>客户端互通、HSM 故障测试、握手压测</h4><div class="file">scripts/08_verify_client.sh · tools/hs_bench.py</div>
+<pre class="code"><code>openssl s_client -connect gw.hsm-demo.internal:443 -CAfile ca.crt -groups X25519MLKEM768:X25519 -tls1_3
+# HSM 故障：在网关上 iptables REJECT 去往 HSM 2223-2225 的流量，再探测 443 / 8443 / 9443
+iptables -I OUTPUT -d $HSM_IP -p tcp --dport 2223:2225 -j REJECT</code></pre></div></div>
+
+<div class="step"><div class="n">9</div><div><h4>worker × 并发 压测矩阵</h4><div class="file">scripts/09_bench_matrix.sh</div>
+<p>nginx 4 / 16 workers、Kong 4 workers、软件私钥基线，各跑 conc = 1 / 8 / 32 / 64，每格 15 秒，全部是不复用会话的完整 TLS 1.3 握手。</p></div></div>
+</section>
+
+<section id="s5">
+<h2><span class="no">5</span>验证过程与结果</h2>
+<p>15 项全部符合预期 <span class="tag m">实测</span>。“符合预期”里包括两项故意做失败的测试：导出私钥应该被拒、用软件直接拿引用 PEM 签名应该验签失败。</p>
+<div class="tbl"><table>
+<tr><th style="width:56px">#</th><th>检查项</th><th style="width:90px">结果</th><th>证据 / 说明</th></tr>
+<tr><td>F1</td><td>nginx :443 用 HSM 私钥完成 TLS 1.3，证书链能验到 Private CA 根</td><td class="pass">PASS</td><td><span class="ev">Verify return code: 0</span> <span class="ev">Peer signature type: ecdsa_secp256r1_sha256</span></td></tr>
+<tr><td>F2</td><td>nginx 上的后量子混合密钥交换（OpenSSL 3.5）</td><td class="pass">PASS</td><td><span class="ev">Negotiated TLS1.3 group: X25519MLKEM768</span></td></tr>
+<tr><td>F3</td><td>nginx 上 TLS 1.2 ECDHE-ECDSA</td><td class="pass">PASS</td><td>TLS 1.2 握手成功</td></tr>
+<tr><td>F4</td><td>Kong :8443 用同一把 HSM 私钥完成 TLS 1.3</td><td class="pass">PASS</td><td>需要 <code>admin_gui_listen=off</code>、<code>status_listen=off</code></td></tr>
+<tr><td>F5</td><td>Kong 自带的 OpenSSL 3.2.3 能加载 CloudHSM provider</td><td class="pass">PASS</td><td>module 必须写绝对路径；OpenSSL 3.2 没有 ML-KEM，Kong 上协商不到 X25519MLKEM768</td></tr>
+<tr><td>S1</td><td>HSM 内私钥属性</td><td class="pass">PASS</td><td><span class="ev">extractable=false never-extractable=true local=true sensitive=true token=true sign=true</span></td></tr>
+<tr><td>S2</td><td>尝试导出私钥（<code>key wrap aes-gcm</code>）</td><td class="denied">拒绝 ✓</td><td><span class="ev">The key's attributes do not allow it to be extracted.</span></td></tr>
+<tr><td>S3</td><td>引用 PEM 里到底是什么</td><td class="pass">PASS</td><td>公钥是真的；私钥标量是假的，以魔数 <span class="ev">eafcfcee…</span> 开头，后面跟 key handle</td></tr>
+<tr><td>S4</td><td>不加载 provider，纯软件拿引用 PEM 签名</td><td class="denied">验签失败 ✓</td><td>签出来的东西用证书公钥验不过，说明文件里没有私钥材料</td></tr>
+<tr><td>S5</td><td>同一个引用 PEM，走 CloudHSM provider 签名</td><td class="pass">PASS</td><td><span class="ev">Verified OK</span></td></tr>
+<tr><td>S6</td><td>CU 凭据存放位置</td><td class="pass">PASS</td><td>只在 <code>/run/hsm-demo/*.env</code>（tmpfs，0600），服务启动时从 Secrets Manager 拉取；在 /etc、/opt、/var/log 等持久盘上 grep 不到</td></tr>
+<tr><td>S7</td><td>HSM 不可达（iptables REJECT 2223–2225）</td><td class="pass">符合预期</td><td>443 / 8443 上的新握手超时失败；软件私钥的 9443 不受影响；放开后自动恢复</td></tr>
+<tr><td>S8</td><td>到 HSM 的连接数</td><td class="pass">已测</td><td>每个 nginx/Kong <b>worker</b> 2 条 TCP 连接，master 不持有；第一次握手时才建立</td></tr>
+<tr><td>S9</td><td>525 次/秒 负载下 nginx reload</td><td class="pass">PASS</td><td>0 错误；短连接场景下 HSM 连接数没有翻倍</td></tr>
+<tr><td>S10</td><td>CloudHSM 审计日志（CloudWatch）</td><td class="pass">已测</td><td>记录登录、密钥生成、用户管理、导出尝试；<b>不记录每一次签名</b></td></tr>
+</table></div>
+
+<h3>几段关键输出</h3>
+<div class="grid2">
+<div>
+<p style="margin-bottom:4px">客户端 <code>openssl s_client</code>（:443，节选）<span class="tag m">实测</span></p>
+<pre class="code"><code>Peer signature type: ecdsa_secp256r1_sha256
+Negotiated TLS1.3 group: X25519MLKEM768
+Verify return code: 0</code></pre>
+<p style="margin-bottom:4px">导出尝试（S2）<span class="tag m">实测</span></p>
+<pre class="code"><code>$ cloudhsm-cli key wrap aes-gcm --payload-filter attr.label=tls_ec_private ...
+The key&#x27;s attributes do not allow it to be extracted.</code></pre>
+</div>
+<div>
+<p style="margin-bottom:4px">引用 PEM 解析出来的“私钥”（S3）<span class="tag m">实测</span></p>
+<pre class="code"><code>$ openssl pkey -in server.key -noout -text
+Private-Key: (256 bit)
+priv:                                   &lt;- 魔数 ea:fc:fc:ee + key handle 3d:e5，不是真实私钥
+    ea:fc:fc:ee:e5:3d:00:00:00:00:00:00:ea:fc:fc:
+    ee:ea:fc:fc:ee:ea:fc:fc:ee:ea:fc:fc:ee:ea:fc:
+    fc:ee
+pub:                                    &lt;- 真实公钥，与证书一致
+    04:24:35:d9:41:c9:e2:2d:1a:72:49:bd:5e:a0:ac:
+    4b:95:a1:4a:7c:77:c9:9a:1d:bf:35:66:b1:31:d8:...
+ASN1 OID: prime256v1</code></pre>
+<p style="margin-bottom:4px">同一个文件，两种签法（S4 / S5）<span class="tag m">实测</span></p>
+<pre class="code"><code>OPENSSL_CONF=/dev/null openssl dgst -sign server.key ...   # 纯软件 → 验签失败
+OPENSSL_CONF=cloudhsm-openssl.cnf openssl dgst -sign ...    # 走 HSM → Verified OK</code></pre>
+</div>
+</div>
+<p style="font-size:13.5px;color:#555">注：上面的 pkey 输出做了缩写，只保留能说明问题的部分。</p>
+</section>
+
+<section id="s6">
+<h2><span class="no">6</span>性能</h2>
+<p>所有数字都是完整 TLS 1.3 握手、不复用会话，由 Python 客户端发起 <span class="tag m">实测</span>。先说结论：一开始每次握手要 40 多毫秒，原因不在 HSM 算得慢，而在 TCP。</p>
+
+<h3>6.1 一个 40 ms 的停顿：quickack 前后</h3>
+<div class="card"><div class="legend"><span class="lg"><i style="background:#f47230"></i>修复前</span><span class="lg"><i style="background:#257de0"></i>quickack 后</span></div><div class="charts"><div><svg viewBox="0 0 520 198" class="chart" role="img" aria-label="握手吞吐（次/秒）" style="font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',Helvetica,Arial,sans-serif">
+<text x="0" y="18" style="font-size:14px;font-weight:600;fill:#191919">握手吞吐（次/秒）</text>
+<text x="0" y="36" style="font-size:12px;fill:#666666">越长越好</text>
+<line x1="150.0" y1="48" x2="150.0" y2="158" stroke="#e5e7eb" stroke-width="1"/>
+<text x="150.0" y="174" text-anchor="middle" style="font-size:11px;fill:#666666">0</text>
+<line x1="253.33" y1="48" x2="253.33" y2="158" stroke="#e5e7eb" stroke-width="1"/>
+<text x="253.33" y="174" text-anchor="middle" style="font-size:11px;fill:#666666">200</text>
+<line x1="356.66" y1="48" x2="356.66" y2="158" stroke="#e5e7eb" stroke-width="1"/>
+<text x="356.66" y="174" text-anchor="middle" style="font-size:11px;fill:#666666">400</text>
+<line x1="460.0" y1="48" x2="460.0" y2="158" stroke="#e5e7eb" stroke-width="1"/>
+<text x="460.0" y="174" text-anchor="middle" style="font-size:11px;fill:#666666">600</text>
+<text x="460" y="190" text-anchor="end" style="font-size:11px;fill:#666666">次/秒</text>
+<text x="140" y="77.0" text-anchor="end" style="font-size:12.5px;fill:#191919">1 worker</text>
+<path d="M150,54 H157.88 Q161.88,54 161.88,58 V68 Q161.88,72 157.88,72 H150 Z" fill="#f47230" class="mk" tabindex="0" data-tip="23 次/秒|修复前 · 1 worker"/>
+<text x="167.88" y="67.0" style="font-size:12px;font-weight:600;fill:#191919">23</text>
+<path d="M150,74 H239.51 Q243.51,74 243.51,78 V88 Q243.51,92 239.51,92 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="181 次/秒|quickack 后 · 1 worker"/>
+<text x="249.51" y="87.0" style="font-size:12px;font-weight:600;fill:#191919">181</text>
+<text x="140" y="137.0" text-anchor="end" style="font-size:12.5px;fill:#191919">4 workers</text>
+<path d="M150,114 H187.33 Q191.33,114 191.33,118 V128 Q191.33,132 187.33,132 H150 Z" fill="#f47230" class="mk" tabindex="0" data-tip="80 次/秒|修复前 · 4 workers"/>
+<text x="197.33" y="127.0" style="font-size:12px;font-weight:600;fill:#191919">80</text>
+<path d="M150,134 H414.66 Q418.66,134 418.66,138 V148 Q418.66,152 414.66,152 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="≈520 次/秒|quickack 后 · 4 workers"/>
+<text x="424.66" y="147.0" style="font-size:12px;font-weight:600;fill:#191919">≈520</text>
+<line x1="150" y1="48" x2="150" y2="158" stroke="#9ca3af" stroke-width="1"/>
+</svg></div><div><svg viewBox="0 0 520 138" class="chart" role="img" aria-label="conc=1 时 p99 延迟（ms）" style="font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',Helvetica,Arial,sans-serif">
+<text x="0" y="18" style="font-size:14px;font-weight:600;fill:#191919">conc=1 时 p99 延迟（ms）</text>
+<text x="0" y="36" style="font-size:12px;fill:#666666">越短越好</text>
+<line x1="150.0" y1="48" x2="150.0" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="150.0" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">0</text>
+<line x1="238.57" y1="48" x2="238.57" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="238.57" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">20</text>
+<line x1="327.14" y1="48" x2="327.14" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="327.14" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">40</text>
+<line x1="415.71" y1="48" x2="415.71" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="415.71" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">60</text>
+<text x="460" y="130" text-anchor="end" style="font-size:11px;fill:#666666">ms</text>
+<text x="140" y="77.0" text-anchor="end" style="font-size:12.5px;fill:#191919">nginx + HSM</text>
+<path d="M150,54 H425.0 Q429.0,54 429.0,58 V68 Q429.0,72 425.0,72 H150 Z" fill="#f47230" class="mk" tabindex="0" data-tip="63 ms|修复前 · nginx + HSM"/>
+<text x="435.0" y="67.0" style="font-size:12px;font-weight:600;fill:#191919">63</text>
+<path d="M150,74 H175.67 Q179.67,74 179.67,78 V88 Q179.67,92 175.67,92 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="6.7 ms|quickack 后 · nginx + HSM"/>
+<text x="185.67" y="87.0" style="font-size:12px;font-weight:600;fill:#191919">6.7</text>
+<line x1="150" y1="48" x2="150" y2="98" stroke="#9ca3af" stroke-width="1"/>
+</svg></div></div></div>
+<p><b>现象</b>：修复前 4 个 worker 只有约 80 次/秒，单 worker 约 23 次/秒，conc=1 时 p90 约 53 ms。可是直接在 resty 里循环调用 HSM 签名，单进程能到约 300 次/秒（3 ms 一次），握手却慢了十几倍。</p>
+<p><b>tcpdump 看到的</b>：HSM 的部分响应分成两个小 TCP 段发出。第一段到了以后，网关内核没有立刻 ACK（Linux 延迟 ACK，ato 40 ms）；
+HSM 那边开着 Nagle，第二段要等第一段被确认才发。于是双方互等：<b>+43–45 ms 后网关才发出一个纯 ACK，紧接着 HSM 发来第二段（239 字节）</b>。</p>
+<p><b>修复</b>：对去往 HSM ENI 的路由打开 quickack，关闭这条路径上的延迟 ACK：</p>
+<pre class="code"><code>ip route replace &lt;HSM_IP&gt;/32 via &lt;gw&gt; dev ens5 quickack 1</code></pre>
+<p>改完以后单 worker 从 23 到 181 次/秒，conc=1 的 p99 从 63 ms 降到 6.7 ms。这条路由要随服务启动自动加，POC 里放在 systemd 的 ExecStartPre 里。</p>
+
+<h3>6.2 一次签名为什么要 5–6 次往返</h3>
+<div class="card">
+<p style="margin-top:0">把 provider 日志调到 info 级别后看得很清楚 <span class="tag m">实测</span>：</p>
+<ul class="tight">
+<li>一次 TLS 1.3 握手里，OpenSSL 调了 <b>3 次 DigestSignInit</b>，外加 <b>1 次 ctx dup</b>。</li>
+<li>provider 用的是 HSM 端流式 digest-sign：要签的数据送进 HSM 由 HSM 做摘要，每次 init / dup 都会在 HSM 上建一个 stream。</li>
+<li>合起来约 6 次网络往返。其中两个被 OpenSSL 丢弃的 ctx 会打一条 <code>Unable to finalize operation: channel closed</code>（WARN，无害）。</li>
+</ul>
+<p>本次网关在 us-east-1a、HSM 在 us-east-1b（1a 当时没有 HSM 容量），跨 AZ 最小 RTT 约 0.39 ms。
+quickack 之后剩下的约 5.7 ms/握手，基本就是这 6 次跨 AZ 往返加上 HSM 处理时间。</p>
+</div>
+
+<h3>6.3 worker 数和并发</h3>
+<div class="card"><div class="legend"><span class="lg"><i style="background:#257de0"></i>nginx · 4 workers</span><span class="lg"><i style="background:#f47230"></i>nginx · 16 workers</span><span class="lg"><i style="background:#00b894"></i>Kong · 4 workers</span></div><svg viewBox="0 0 980 360" class="chart" role="img" aria-label="单台 HSM 下的握手吞吐（次/秒）" style="font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',Helvetica,Arial,sans-serif">
+<text x="0" y="18" style="font-size:14px;font-weight:600;fill:#191919">单台 HSM 下的握手吞吐（次/秒）</text>
+<text x="0" y="36" style="font-size:12px;fill:#666666">quickack 已开启；4 → 16 workers 只换来约 1.5 倍</text>
+<line x1="56" y1="304.0" x2="964" y2="304.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="48" y="308.0" text-anchor="end" style="font-size:11px;fill:#666666">0</text>
+<line x1="56" y1="228.66" x2="964" y2="228.66" stroke="#e5e7eb" stroke-width="1"/>
+<text x="48" y="232.66" text-anchor="end" style="font-size:11px;fill:#666666">300</text>
+<line x1="56" y1="153.33" x2="964" y2="153.33" stroke="#e5e7eb" stroke-width="1"/>
+<text x="48" y="157.33" text-anchor="end" style="font-size:11px;fill:#666666">600</text>
+<line x1="56" y1="78.0" x2="964" y2="78.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="48" y="82.0" text-anchor="end" style="font-size:11px;fill:#666666">900</text>
+<text x="48" y="64" text-anchor="end" style="font-size:11px;fill:#666666">次/秒</text>
+<path d="M134.5,304 V264.80 Q134.5,260.80 138.5,260.80 H152.5 Q156.5,260.80 156.5,264.80 V304 Z" fill="#257de0" class="mk" tabindex="0" data-tip="172 次/秒|nginx · 4 workers · conc=1"/>
+<text x="145.5" y="254.80" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">172</text>
+<path d="M158.5,304 V264.55 Q158.5,260.55 162.5,260.55 H176.5 Q180.5,260.55 180.5,264.55 V304 Z" fill="#f47230" class="mk" tabindex="0" data-tip="173 次/秒|nginx · 16 workers · conc=1"/>
+<text x="169.5" y="254.55" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">173</text>
+<path d="M182.5,304 V265.81 Q182.5,261.81 186.5,261.81 H200.5 Q204.5,261.81 204.5,265.81 V304 Z" fill="#00b894" class="mk" tabindex="0" data-tip="168 次/秒|Kong · 4 workers · conc=1"/>
+<text x="193.5" y="255.81" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">168</text>
+<text x="169.5" y="324" text-anchor="middle" style="font-size:12.5px;fill:#191919">conc=1</text>
+<path d="M361.5,304 V180.93 Q361.5,176.93 365.5,176.93 H379.5 Q383.5,176.93 383.5,180.93 V304 Z" fill="#257de0" class="mk" tabindex="0" data-tip="506 次/秒|nginx · 4 workers · conc=8"/>
+<text x="372.5" y="170.93" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">506</text>
+<path d="M385.5,304 V149.04 Q385.5,145.04 389.5,145.04 H403.5 Q407.5,145.04 407.5,149.04 V304 Z" fill="#f47230" class="mk" tabindex="0" data-tip="633 次/秒|nginx · 16 workers · conc=8"/>
+<text x="396.5" y="139.04" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">633</text>
+<path d="M409.5,304 V179.43 Q409.5,175.43 413.5,175.43 H427.5 Q431.5,175.43 431.5,179.43 V304 Z" fill="#00b894" class="mk" tabindex="0" data-tip="512 次/秒|Kong · 4 workers · conc=8"/>
+<text x="420.5" y="169.43" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">512</text>
+<text x="396.5" y="324" text-anchor="middle" style="font-size:12.5px;fill:#191919">conc=8</text>
+<path d="M588.5,304 V178.42 Q588.5,174.42 592.5,174.42 H606.5 Q610.5,174.42 610.5,178.42 V304 Z" fill="#257de0" class="mk" tabindex="0" data-tip="516 次/秒|nginx · 4 workers · conc=32"/>
+<text x="599.5" y="168.42" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">516</text>
+<path d="M612.5,304 V107.36 Q612.5,103.36 616.5,103.36 H630.5 Q634.5,103.36 634.5,107.36 V304 Z" fill="#f47230" class="mk" tabindex="0" data-tip="799 次/秒|nginx · 16 workers · conc=32"/>
+<text x="623.5" y="97.36" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">799</text>
+<path d="M636.5,304 V177.92 Q636.5,173.92 640.5,173.92 H654.5 Q658.5,173.92 658.5,177.92 V304 Z" fill="#00b894" class="mk" tabindex="0" data-tip="518 次/秒|Kong · 4 workers · conc=32"/>
+<text x="647.5" y="167.92" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">518</text>
+<text x="623.5" y="324" text-anchor="middle" style="font-size:12.5px;fill:#191919">conc=32</text>
+<path d="M815.5,304 V175.91 Q815.5,171.91 819.5,171.91 H833.5 Q837.5,171.91 837.5,175.91 V304 Z" fill="#257de0" class="mk" tabindex="0" data-tip="526 次/秒|nginx · 4 workers · conc=64"/>
+<text x="826.5" y="165.91" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">526</text>
+<path d="M839.5,304 V108.11 Q839.5,104.11 843.5,104.11 H857.5 Q861.5,104.11 861.5,108.11 V304 Z" fill="#f47230" class="mk" tabindex="0" data-tip="796 次/秒|nginx · 16 workers · conc=64"/>
+<text x="850.5" y="98.11" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">796</text>
+<path d="M863.5,304 V177.17 Q863.5,173.17 867.5,173.17 H881.5 Q885.5,173.17 885.5,177.17 V304 Z" fill="#00b894" class="mk" tabindex="0" data-tip="521 次/秒|Kong · 4 workers · conc=64"/>
+<text x="874.5" y="167.17" text-anchor="middle" style="font-size:11px;font-weight:600;fill:#191919">521</text>
+<text x="850.5" y="324" text-anchor="middle" style="font-size:12.5px;fill:#191919">conc=64</text>
+<line x1="56" y1="304" x2="964" y2="304" stroke="#9ca3af" stroke-width="1"/>
+<text x="510.0" y="352" text-anchor="middle" style="font-size:12px;fill:#666666">客户端并发数（完整握手，无会话复用）</text>
+</svg></div>
+<div class="tbl"><table>
+<tr><th>目标</th><th>workers</th><th>conc=1</th><th>conc=8</th><th>conc=32</th><th>conc=64</th></tr>
+<tr><td>nginx + HSM</td><td>4</td><td>172/s · p50 5.73 · p99 6.79 ms</td><td>506/s · p99 23.15 ms</td><td>516/s</td><td>526/s</td></tr>
+<tr><td>nginx + HSM</td><td>16</td><td>173/s · p50 5.70 · p99 7.35 ms</td><td>633/s</td><td>799/s · p99 120.97 ms</td><td>796/s</td></tr>
+<tr><td>Kong + HSM</td><td>4</td><td>168/s · p50 5.83 ms</td><td>512/s</td><td>518/s</td><td>521/s</td></tr>
+<tr><td>nginx 软件私钥（基线）</td><td>16</td><td>887/s · p50 1.13 ms</td><td>2400/s*</td><td>2398/s*</td><td>2374/s*</td></tr>
+</table></div>
+<p>测试期间网关 CPU 基本空闲（top 显示 98% idle）<span class="tag m">实测</span>：worker 在等 HSM 时是同步阻塞的，加 worker 只是多开几条并行的等待。
+4 → 16 workers 吞吐从约 520 涨到约 800，没有线性增长；16 workers、conc=32 时 p99 已到 121 ms。Kong 和 nginx 在相同 worker 数下几乎一样，瓶颈不在网关软件。</p>
+
+<h3>6.4 和软件私钥对比</h3>
+<div class="card"><div class="legend"><span class="lg"><i style="background:#257de0"></i>CloudHSM 私钥</span><span class="lg"><i style="background:#00b894"></i>本地软件私钥（基线）</span></div><div class="charts"><div><svg viewBox="0 0 520 138" class="chart" role="img" aria-label="conc=1 时 p50 握手延迟（ms）" style="font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',Helvetica,Arial,sans-serif">
+<text x="0" y="18" style="font-size:14px;font-weight:600;fill:#191919">conc=1 时 p50 握手延迟（ms）</text>
+<text x="0" y="36" style="font-size:12px;fill:#666666">越短越好</text>
+<line x1="150.0" y1="48" x2="150.0" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="150.0" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">0</text>
+<line x1="253.33" y1="48" x2="253.33" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="253.33" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">2</text>
+<line x1="356.66" y1="48" x2="356.66" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="356.66" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">4</text>
+<line x1="460.0" y1="48" x2="460.0" y2="98" stroke="#e5e7eb" stroke-width="1"/>
+<text x="460.0" y="114" text-anchor="middle" style="font-size:11px;fill:#666666">6</text>
+<text x="460" y="130" text-anchor="end" style="font-size:11px;fill:#666666">ms</text>
+<text x="140" y="77.0" text-anchor="end" style="font-size:12.5px;fill:#191919">16 workers</text>
+<path d="M150,54 H440.5 Q444.5,54 444.5,58 V68 Q444.5,72 440.5,72 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="5.7 ms|CloudHSM 私钥 · 16 workers"/>
+<text x="450.5" y="67.0" style="font-size:12px;font-weight:600;fill:#191919">5.7</text>
+<path d="M150,74 H204.38 Q208.38,74 208.38,78 V88 Q208.38,92 204.38,92 H150 Z" fill="#00b894" class="mk" tabindex="0" data-tip="1.13 ms|本地软件私钥（基线） · 16 workers"/>
+<text x="214.38" y="87.0" style="font-size:12px;font-weight:600;fill:#191919">1.13</text>
+<line x1="150" y1="48" x2="150" y2="98" stroke="#9ca3af" stroke-width="1"/>
+</svg></div><div><svg viewBox="0 0 520 276" class="chart" role="img" aria-label="握手吞吐（次/秒，16 workers）" style="font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',Helvetica,Arial,sans-serif">
+<text x="0" y="18" style="font-size:14px;font-weight:600;fill:#191919">握手吞吐（次/秒，16 workers）</text>
+<text x="0" y="36" style="font-size:12px;fill:#666666">越长越好</text>
+<line x1="150.0" y1="48" x2="150.0" y2="218" stroke="#e5e7eb" stroke-width="1"/>
+<text x="150.0" y="234" text-anchor="middle" style="font-size:11px;fill:#666666">0</text>
+<line x1="253.33" y1="48" x2="253.33" y2="218" stroke="#e5e7eb" stroke-width="1"/>
+<text x="253.33" y="234" text-anchor="middle" style="font-size:11px;fill:#666666">900</text>
+<line x1="356.66" y1="48" x2="356.66" y2="218" stroke="#e5e7eb" stroke-width="1"/>
+<text x="356.66" y="234" text-anchor="middle" style="font-size:11px;fill:#666666">1,800</text>
+<line x1="460.0" y1="48" x2="460.0" y2="218" stroke="#e5e7eb" stroke-width="1"/>
+<text x="460.0" y="234" text-anchor="middle" style="font-size:11px;fill:#666666">2,700</text>
+<text x="460" y="250" text-anchor="end" style="font-size:11px;fill:#666666">次/秒</text>
+<text x="140" y="77.0" text-anchor="end" style="font-size:12.5px;fill:#191919">conc=1</text>
+<path d="M150,54 H165.86 Q169.86,54 169.86,58 V68 Q169.86,72 165.86,72 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="173 次/秒|CloudHSM 私钥 · conc=1"/>
+<text x="175.86" y="67.0" style="font-size:12px;font-weight:600;fill:#191919">173</text>
+<path d="M150,74 H247.84 Q251.84,74 251.84,78 V88 Q251.84,92 247.84,92 H150 Z" fill="#00b894" class="mk" tabindex="0" data-tip="887 次/秒|本地软件私钥（基线） · conc=1"/>
+<text x="257.84" y="87.0" style="font-size:12px;font-weight:600;fill:#191919">887</text>
+<text x="140" y="137.0" text-anchor="end" style="font-size:12.5px;fill:#191919">conc=8</text>
+<path d="M150,114 H218.67 Q222.67,114 222.67,118 V128 Q222.67,132 218.67,132 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="633 次/秒|CloudHSM 私钥 · conc=8"/>
+<text x="228.67" y="127.0" style="font-size:12px;font-weight:600;fill:#191919">633</text>
+<path d="M150,134 H421.55 Q425.55,134 425.55,138 V148 Q425.55,152 421.55,152 H150 Z" fill="#00b894" class="mk" tabindex="0" data-tip="2400* 次/秒|本地软件私钥（基线） · conc=8"/>
+<text x="431.55" y="147.0" style="font-size:12px;font-weight:600;fill:#191919">2400*</text>
+<text x="140" y="197.0" text-anchor="end" style="font-size:12.5px;fill:#191919">conc=32</text>
+<path d="M150,174 H237.73 Q241.73,174 241.73,178 V188 Q241.73,192 237.73,192 H150 Z" fill="#257de0" class="mk" tabindex="0" data-tip="799 次/秒|CloudHSM 私钥 · conc=32"/>
+<text x="247.73" y="187.0" style="font-size:12px;font-weight:600;fill:#191919">799</text>
+<path d="M150,194 H421.32 Q425.32,194 425.32,198 V208 Q425.32,212 421.32,212 H150 Z" fill="#00b894" class="mk" tabindex="0" data-tip="2398* 次/秒|本地软件私钥（基线） · conc=32"/>
+<text x="431.32" y="207.0" style="font-size:12px;font-weight:600;fill:#191919">2398*</text>
+<line x1="150" y1="48" x2="150" y2="218" stroke="#9ca3af" stroke-width="1"/>
+<text x="0" y="270" style="font-size:11.5px;fill:#666666">* 被 Python 客户端压测机卡住，软件基线的真实上限更高</text>
+</svg></div></div></div>
+<div class="callout warn"><b>读这组数时要注意两点。</b>其一，软件基线在 conc ≥ 8 时停在 2400 次/秒左右，是 Python 压测客户端自己到顶了，真实上限更高，所以“HSM 比软件慢几倍”不能直接拿这一列算。
+其二，网关和 HSM 跨 AZ，同 AZ 部署时每次往返会更短，HSM 方案的延迟还有下降空间（本次未实测同 AZ）。</div>
+</section>
+
+<section id="s7">
+<h2><span class="no">7</span>关键结论与生产建议</h2>
+<div class="callout good"><b>结论：方案 A 走得通。</b> nginx（OpenSSL 3.5）和 Kong OSS 3.9.5（自带 OpenSSL 3.2.3）都能通过 CloudHSM OpenSSL Provider，
+用一把不可导出的 HSM 私钥完成 TLS 终止；网关上没有私钥，也没有落盘的凭据。代价是每次完整握手多几毫秒，并且 HSM 成了握手路径上的硬依赖。<span class="tag m">实测</span></div>
+<div class="reco">
+<div class="item"><h4><span class="pri p0">必须</span>quickack 路由</h4>
+<p>不加的话每次握手稳定多 40 ms 左右，吞吐只有修好后的六分之一。做成开机/服务启动自动执行，HSM 扩缩容（IP 变化）后也要重新下发。<span class="tag m">实测</span></p></div>
+<div class="item"><h4><span class="pri p0">必须</span>HSM 与网关同 AZ，且 ≥ 2 台跨 AZ</h4>
+<p>单台 HSM 挂掉，所有新握手直接失败，没有降级（S7 实测）。每个网关所在 AZ 都放一台 HSM，既减少跨 AZ 往返，又避免单点。<span class="tag m">实测</span></p></div>
+<div class="item"><h4><span class="pri p0">必须</span>按 2 × worker 估算 HSM 连接</h4>
+<p>每个 worker 持有 2 条 HSM 连接（S8）。按 24 台网关 × 32 workers 算：24 × 32 × 2 ≈ 1,536 条，超过 900 条的并发客户端连接上限（上限值来自 CloudHSM 官方配额文档，每 worker 2 条为本次实测）—— 要么减少 worker 数，要么拆成多个 HSM 集群。<span class="tag m">实测</span><span class="tag d">官方文档</span></p></div>
+<div class="item"><h4><span class="pri p1">建议</span>开启会话复用 / session ticket</h4>
+<p>复用的会话不再做 CertificateVerify 签名，HSM 压力和握手延迟同时下降。长连接、高复用比例的业务受益最明显。</p></div>
+<div class="item"><h4><span class="pri p1">注意</span>Kong 的版本和后量子</h4>
+<p>Kong OSS 3.9 是最后一个开源版本线，自带 OpenSSL 3.2 没有 ML-KEM（F5）；nginx + OpenSSL 3.5 可以协商 X25519MLKEM768。
+需要后量子时，Kong 要么换 Enterprise 3.10+（已升级到 OpenSSL 3.5），要么前面用 nginx 终止 TLS。<span class="tag d">官方文档</span></p></div>
+<div class="item"><h4><span class="pri p1">建议</span>在网关上统计签名次数</h4>
+<p>CloudHSM 审计日志记录登录、密钥管理和导出尝试，但不记录每次签名（S10）。签名量需要在网关侧计数、告警，必要时限速。<span class="tag m">实测</span></p></div>
+<div class="item"><h4><span class="pri p1">建议</span>生产启用 网关↔HSM mTLS</h4>
+<p>hsm2m.medium 支持客户端与 HSM 之间的 mTLS，官方标注为推荐。POC 为了简化没开，生产应打开。<span class="tag d">官方文档</span></p></div>
+<div class="item"><h4><span class="pri p2">知悉</span>provider 的 ERROR 日志噪音</h4>
+<p>provider 会打 <code>fips-indicator not allowed for HSM keys</code> 之类的 ERROR 级日志，签名其实是成功的。无害，但会污染日志告警规则，最好提前过滤。<span class="tag m">实测</span></p></div>
+</div>
+</section>
+
+<section id="s8">
+<h2><span class="no">8</span>踩坑记录</h2>
+<div class="tbl"><table>
+<tr><th style="width:28%">现象</th><th>原因</th><th>解决</th></tr>
+<tr><td>第一个 Private CA 建到了 us-west-2</td><td>脚本继承了 shell 里的 <code>AWS_REGION</code></td><td>该 CA 已 DISABLE + DELETE（7 天恢复期，无费用）；env.sh 改为显式的 <code>HSM_DEMO_REGION</code>，默认 us-east-1</td></tr>
+<tr><td>CDK 部署报 schema 不兼容、jsii 缓存权限错误</td><td>系统里的 cdk CLI 2.11 与新版 lib 不匹配</td><td>改用 <code>npx aws-cdk@latest</code>；设置 <code>JSII_RUNTIME_PACKAGE_CACHE=disabled</code></td></tr>
+<tr><td>CreateHsm 失败：us-east-1a 无容量</td><td>HSM 容量按 AZ 分布</td><td>改用 us-east-1b；脚本改成逐个 AZ 重试。副作用是网关与 HSM 跨 AZ</td></tr>
+<tr><td>Kong 启动报 <code>x509:set_pubkey expect a pkey instance</code></td><td><code>kong prepare</code> 会给 admin_gui 等 SSL 监听自动生成自签证书；provider 激活后这一步 keygen 失败</td><td><code>admin_gui_listen = off</code>、<code>status_listen = off</code></td></tr>
+<tr><td>resty 自检报 <code>EVP_SignFinal failed</code></td><td>用了旧的 digest 对象 API</td><td>改用新 API <code>pkey:sign(msg, "sha256")</code>，签名成功且 verify=true</td></tr>
+<tr><td>握手每次多 40 ms，吞吐只有 80/s</td><td>HSM 侧 Nagle × 网关侧延迟 ACK</td><td>对 HSM 路由加 <code>quickack 1</code>（见 6.1）</td></tr>
+<tr><td>provider 日志大量 ERROR</td><td><code>fips-indicator</code> 相关提示，属于噪音</td><td>不影响签名，日志侧过滤即可</td></tr>
+<tr><td><code>cluster activate</code> 后 describe-clusters 仍显示 INITIALIZED</td><td>状态更新有延迟</td><td>稍等即变为 ACTIVE，脚本不要立刻判失败</td></tr>
+</table></div>
+</section>
+
+<section id="s9">
+<h2><span class="no">9</span>代码仓库、复现与清理</h2>
+<div class="card">
+<p style="margin-top:0">仓库（公开）：<a href="https://github.com/chinapanpan/HSM-Demo">https://github.com/chinapanpan/HSM-Demo</a>。仓库内不含账号信息和密码，所有资源 ID 都从 CDK 输出读取。</p>
+<pre class="code"><code>git clone https://github.com/chinapanpan/HSM-Demo &amp;&amp; cd HSM-Demo
+cd cdk &amp;&amp; python3.12 -m venv .venv &amp;&amp; . .venv/bin/activate &amp;&amp; pip install -r requirements.txt
+npx aws-cdk@latest deploy --outputs-file ../outputs.json &amp;&amp; cd ..
+export HSM_DEMO_REGION=us-east-1
+scripts/01_create_cluster.sh &amp;&amp; scripts/02_create_private_ca.sh &amp;&amp; scripts/03_init_cluster.sh
+scripts/04_key_csr_cert.sh &amp;&amp; scripts/05_nginx.sh &amp;&amp; scripts/06_kong.sh
+scripts/07_verify_gateway.sh &amp;&amp; scripts/08_verify_client.sh 20 &amp;&amp; scripts/09_bench_matrix.sh 15</code></pre>
+<p><b>清理</b>：<code>scripts/99_cleanup.sh</code> 依次删除 HSM → 集群 → 停用并删除 Private CA → 删除 Secrets Manager 中的密码 → <code>cdk destroy</code>。
+HSM 按小时计费，Private CA 按存在时长折算，POC 结束后尽快执行。</p>
+</div>
+<h3>参考文档 <span class="tag d">官方文档</span></h3>
+<ul class="tight" style="font-size:14.5px">
+<li><a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/openssl-provider-library.html">CloudHSM OpenSSL Provider</a>，
+<a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/openssl-provider-key-types.html">支持的密钥类型</a>，
+<a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/third-offload-linux-openssl-provider.html">用 Provider 做 SSL/TLS 卸载</a></li>
+<li><a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/initialize-cluster.html">初始化集群</a>，
+<a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/getting-started-setup-mtls.html">客户端与 HSM 之间的 mTLS</a>，
+<a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/hsm-types.html">HSM 类型</a></li>
+<li><a href="https://aws.amazon.com/private-ca/pricing/">AWS Private CA 定价</a>，
+<a href="https://docs.aws.amazon.com/privateca/latest/userguide/ca-usage-mode.html">CA 使用模式（通用 / 短期证书）</a></li>
+<li><a href="https://github.com/Kong/kong/blob/3.9.5/.requirements">Kong 3.9.5 依赖（OpenSSL 3.2.3）</a>，
+<a href="https://github.com/Kong/kong/discussions/14405">Kong OSS 版本线说明</a></li>
+</ul>
+</section>
+</main>
+<footer><div class="wrap">标注说明：<span class="tag m">实测</span> 表示本次 POC 实际测得；<span class="tag d">官方文档</span> 表示来自 AWS / Kong 官方文档或定价页。报告中的资源标识均已脱敏。</div></footer>
+<div id="tip" role="tooltip"></div>
+<script>
+(function(){var t=document.getElementById('tip');
+function show(el,x,y){var p=(el.getAttribute('data-tip')||'').split('|');t.textContent='';
+var b=document.createElement('b');b.textContent=p[0];var s=document.createElement('span');s.textContent=p[1]||'';
+t.appendChild(b);t.appendChild(s);t.style.display='block';
+var w=t.offsetWidth,h=t.offsetHeight;var L=Math.min(x+14,window.innerWidth-w-8),T=y-h-12<4?y+16:y-h-12;
+t.style.left=L+'px';t.style.top=T+'px';}
+document.querySelectorAll('[data-tip]').forEach(function(el){
+el.addEventListener('pointermove',function(ev){show(el,ev.clientX,ev.clientY)});
+el.addEventListener('pointerleave',function(){t.style.display='none'});
+el.addEventListener('focus',function(){var r=el.getBoundingClientRect();show(el,r.right,r.top)});
+el.addEventListener('blur',function(){t.style.display='none'});});})();
+</script></body></html>
